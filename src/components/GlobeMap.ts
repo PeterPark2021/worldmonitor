@@ -3699,7 +3699,7 @@ export class GlobeMap {
     this.satBeamGroup = new THREE.Group();
     this.satBeamGroup.name = 'satBeams';
 
-    if (!this.layers.satellites || positions.length === 0) return;
+    if (positions.length === 0) return;
 
     const colorMap: Record<string, number> = {
       CN: 0xff2020, RU: 0xff8800, US: 0x4488ff, EU: 0x44cc44,
@@ -3795,7 +3795,7 @@ export class GlobeMap {
       this.satInstancedMesh = null;
     }
 
-    if (!this.layers.satellites || positions.length === 0) return;
+    if (positions.length === 0) return;
 
     const count = positions.length;
     const sphereGeo = new THREE.SphereGeometry(0.55, 6, 6);

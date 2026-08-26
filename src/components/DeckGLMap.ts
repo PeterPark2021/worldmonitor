@@ -54,6 +54,7 @@ import type { DisplacementFlow } from '@/services/displacement';
 import type { Earthquake } from '@/services/earthquakes';
 import type { ClimateAnomaly } from '@/services/climate';
 import type { RadiationObservation } from '@/services/radiation';
+import type { SatellitePosition } from '@/services/satellites';
 import { ArcLayer } from '@deck.gl/layers';
 import type { WeatherAlert } from '@/services/weather';
 import type { CanadaRoadRecord } from '@/services/canada-roads';
@@ -595,6 +596,9 @@ export class DeckGLMap {
   private _unsubscribeEntitlement: (() => void) | null = null;
   private aptGroupsLayerFailed = false;
   private satelliteImageryLayerFailed = false;
+  private satellites: SatellitePosition[] = [];
+  private selectedOrbitPath: { points: number[][]; noradId?: string; name?: string; country?: string } | null = null;
+  private onSatelliteClickCb: ((sat: any) => void) | null = null;
   private iranEvents: IranEvent[] = [];
   private aisDisruptions: AisDisruptionEvent[] = [];
   private aisDensity: AisDensityZone[] = [];
@@ -2283,6 +2287,14 @@ export class DeckGLMap {
       layers.push(this.createImageryFootprintLayer(filteredImageryScenes));
     }
 
+    // Satellites tracking layer (real-time SGP4 positions)
+    if (this.satellites.length > 0 && mapLayers.satellites !== false) {
+      layers.push(this.createSatellitesLayer());
+      if (this.selectedOrbitPath) {
+        layers.push(this.createSelectedOrbitLayer());
+      }
+    }
+
     // Webcam layer (server-side clustered markers)
     if (mapLayers.webcams && this.webcamData.length > 0) {
       layers.push(new ScatterplotLayer<WebcamMarker>({
@@ -2310,6 +2322,43 @@ export class DeckGLMap {
   }
 
   // Layer creation methods
+  private createSatellitesLayer(): ScatterplotLayer<SatellitePosition> {
+    return new ScatterplotLayer<SatellitePosition>({
+      id: 'satellites-layer',
+      data: this.satellites,
+      getPosition: (d: SatellitePosition) => [
+        ((d.lng + 180) % 360 + 360) % 360 - 180,
+        Math.max(-85, Math.min(85, d.lat)),
+      ],
+      getRadius: 25000,
+      radiusMinPixels: 3,
+      radiusMaxPixels: 5,
+      getFillColor: [0, 255, 204, 220], // #00ffcc neon cyan
+      stroked: true,
+      getLineColor: [0, 200, 160, 255],
+      lineWidthMinPixels: 1,
+      pickable: true,
+      updateTriggers: {
+        getPosition: [this.satellites],
+      },
+    });
+  }
+
+  private createSelectedOrbitLayer(): PathLayer {
+    return new PathLayer({
+      id: 'satellite-selected-orbit-layer',
+      data: this.selectedOrbitPath ? [this.selectedOrbitPath] : [],
+      getPath: (d: { points: number[][] }) => d.points.map((p) => [
+        ((p[0]! + 180) % 360 + 360) % 360 - 180,
+        Math.max(-85, Math.min(85, p[1]!)),
+      ] as [number, number]),
+      getColor: [0, 255, 204, 220] as [number, number, number, number],
+      getWidth: 2,
+      widthMinPixels: 2,
+      pickable: false,
+    });
+  }
+
   private createCablesLayer(): PathLayer {
     const highlightedCables = this.highlightedAssets.cable;
     const cacheKey = 'cables-layer';
@@ -5098,6 +5147,16 @@ export class DeckGLMap {
           : (obj.title || obj.name || 'Webcam');
         return { html: `<div class="deckgl-tooltip"><strong>${text(label)}</strong></div>` };
       }
+      case 'satellites-layer': {
+        const sat = obj as SatellitePosition;
+        return {
+          html: `<div class="deckgl-tooltip">
+            <strong>🛰️ ${text(sat.name || 'Satellite')}</strong><br/>
+            NORAD ID: ${text(sat.noradId || '')}<br/>
+            Alt: ${sat.alt ? sat.alt.toFixed(1) : '—'} km · Vel: ${sat.velocity ? sat.velocity.toFixed(2) : '—'} km/s
+          </div>`,
+        };
+      }
       default:
         return null;
     }
@@ -5135,6 +5194,21 @@ export class DeckGLMap {
 
     const rawClickLayerId = info.layer?.id || '';
     const layerId = rawClickLayerId.endsWith('-ghost') ? rawClickLayerId.slice(0, -6) : rawClickLayerId;
+
+    if (layerId === 'satellites-layer') {
+      const sat = info.object as SatellitePosition;
+      this.onSatelliteClickCb?.({
+        id: sat.noradId,
+        name: sat.name,
+        lat: sat.lat,
+        lng: sat.lng,
+        alt: sat.alt,
+        velocity: sat.velocity,
+        country: sat.country,
+        type: sat.type,
+      });
+      return;
+    }
 
     // Hotspots show popup with related news
     if (layerId === 'hotspots-layer') {
@@ -7247,6 +7321,20 @@ export class DeckGLMap {
       padding: 60,
       duration: 1000,
     });
+  }
+
+  public setSatellites(positions: SatellitePosition[]): void {
+    this.satellites = positions;
+    this.render();
+  }
+
+  public setSelectedOrbitPath(points: number[][] | null, noradId?: string, name?: string, country?: string): void {
+    this.selectedOrbitPath = points ? { points, noradId, name, country } : null;
+    this.render();
+  }
+
+  public onSatelliteClicked(cb: (sat: any) => void): void {
+    this.onSatelliteClickCb = cb;
   }
 
   public setHappinessScores(data: HappinessData): void {

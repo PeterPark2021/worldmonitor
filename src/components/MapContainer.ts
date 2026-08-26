@@ -753,8 +753,8 @@ export class MapContainer {
       });
     }
     if (this.cachedSatellites) this.setSatellites(this.cachedSatellites);
-    if (this.cachedSelectedOrbit) this.globeMap?.setSelectedOrbitPath(this.cachedSelectedOrbit.points, this.cachedSelectedOrbit.noradId, this.cachedSelectedOrbit.name, this.cachedSelectedOrbit.country);
-    if (this.onSatelliteClickCb) this.globeMap?.onSatelliteClicked(this.onSatelliteClickCb);
+    if (this.cachedSelectedOrbit) this.setSelectedOrbitPath(this.cachedSelectedOrbit.points, this.cachedSelectedOrbit.noradId, this.cachedSelectedOrbit.name, this.cachedSelectedOrbit.country);
+    if (this.onSatelliteClickCb) this.onSatelliteClicked(this.onSatelliteClickCb);
     if (this.cachedDiseaseOutbreaks) this.setDiseaseOutbreaks(this.cachedDiseaseOutbreaks);
     if (this.cachedCyberThreats) this.setCyberThreats(this.cachedCyberThreats);
     if (this.cachedIranEvents) this.setIranEvents(this.cachedIranEvents);
@@ -1182,12 +1182,15 @@ export class MapContainer {
   public setSatellites(positions: SatellitePosition[]): void {
     this.cachedSatellites = positions;
     if (this.useGlobe) { this.globeMap?.setSatellites(positions); return; }
+    if (this.useDeckGL) { this.deckGLMap?.setSatellites(positions); }
   }
 
   public setSelectedOrbitPath(points: number[][] | null, noradId?: string, name?: string, country?: string): void {
     this.cachedSelectedOrbit = points ? { points, noradId, name, country } : null;
     if (this.useGlobe) {
       this.globeMap?.setSelectedOrbitPath(points, noradId, name, country);
+    } else if (this.useDeckGL) {
+      this.deckGLMap?.setSelectedOrbitPath(points, noradId, name, country);
     }
   }
 
@@ -1195,6 +1198,9 @@ export class MapContainer {
     this.onSatelliteClickCb = cb;
     if (this.globeMap) {
       this.globeMap.onSatelliteClicked(cb);
+    }
+    if (this.deckGLMap) {
+      this.deckGLMap.onSatelliteClicked(cb);
     }
   }
 
