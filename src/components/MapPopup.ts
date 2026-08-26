@@ -3452,7 +3452,16 @@ ${isFeatureAvailable('wingbitsEnrichment') ? '<div class="wingbits-live-section"
     };
 
     // Icon based on mineral type
-    const icon = mine.mineral === 'Lithium' ? '🔋' : mine.mineral === 'Rare Earths' ? '🧲' : '💎';
+    const mineralIcons: Record<string, string> = {
+      'Lithium': '🔋',
+      'Cobalt': '🔷',
+      'Nickel': '🟢',
+      'Rare Earths': '🧲',
+      'Copper': '🟠',
+      'Aluminum': '⚪',
+      'Graphite': '⬛',
+    };
+    const icon = mineralIcons[mine.mineral] || '💎';
 
     return `
       <div class="popup-header mineral ${mine.status}">

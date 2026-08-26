@@ -144,6 +144,7 @@ export const V1_LAYER_EXPLANATION_KEYS = [
   'tradeRoutes',
   'cyberThreats',
   'hotspots',
+  'minerals',
 ] as const satisfies readonly (keyof MapLayers)[];
 
 export const LAYER_EXPLANATIONS: Partial<Record<keyof MapLayers, LayerExplanation>> = {
@@ -344,6 +345,21 @@ export const LAYER_EXPLANATIONS: Partial<Record<keyof MapLayers, LayerExplanatio
     ],
     related: ['Live News panel', 'Strategic Risk panel', 'Country brief', 'Hotspot popups'],
     evidence: ['docs/data-sources.mdx', 'docs/architecture.mdx', 'src/config/geo.ts', 'src/services/hotspot-escalation.ts'],
+  },
+  minerals: {
+    key: 'minerals',
+    coverage: 'curated',
+    category: 'Commodities & Critical Minerals',
+    purpose: 'Maps global strategic critical mineral deposits, mines, smelters, and refining clusters (Lithium, Cobalt, Nickel, Rare Earths, Copper, Aluminum, Graphite) essential for clean energy, defense, and high-tech supply chains.',
+    source: 'USGS & IEA Critical Minerals Market Review',
+    freshness: 'Facility registry is curated from official USGS mineral yearbooks, IEA market reviews, and verified operator disclosures.',
+    confidence: 'High — verified against official USGS surveys, IEA tracking data, and project operator technical filings.',
+    limitations: [
+      'Point coordinates mark primary mine sites and major processing complexes; smaller artisanal operations or secondary supply chains are excluded.',
+      'Operational capacities and expansion stages reflect published operator disclosures and government filings.',
+    ],
+    related: ['Supply Chain panel', 'Commodity Hubs', 'Trade Routes', 'Country brief'],
+    evidence: ['docs/data-sources.mdx', 'src/config/geo-map.ts'],
   },
 };
 

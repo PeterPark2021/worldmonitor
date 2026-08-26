@@ -2221,7 +2221,16 @@ export class MapComponent {
         const icon = document.createElement('div');
         icon.className = 'mineral-icon';
         // Select icon based on mineral type
-        icon.textContent = mine.mineral === 'Lithium' ? '🔋' : mine.mineral === 'Rare Earths' ? '🧲' : '💎';
+        const mineralIcons: Record<string, string> = {
+          'Lithium': '🔋',
+          'Cobalt': '🔷',
+          'Nickel': '🟢',
+          'Rare Earths': '🧲',
+          'Copper': '🟠',
+          'Aluminum': '⚪',
+          'Graphite': '⬛',
+        };
+        icon.textContent = mineralIcons[mine.mineral] || '💎';
         div.appendChild(icon);
 
         const label = document.createElement('div');

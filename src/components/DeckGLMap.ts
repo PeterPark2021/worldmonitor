@@ -112,8 +112,8 @@ import {
 // off the eager @/config barrel and load only with this lazy renderer (#4404).
 import { STARTUP_HUBS, ACCELERATORS, TECH_HQS, CLOUD_REGIONS } from '@/config/tech-geo';
 import { AI_DATA_CENTERS } from '@/config/ai-datacenters';
-import { UNDERSEA_CABLES, NUCLEAR_FACILITIES, ECONOMIC_CENTERS, SPACEPORTS, CRITICAL_MINERALS, SANCTIONED_COUNTRIES_ALPHA2 } from '@/config/geo-map';
-import type { GulfInvestment } from '@/types';
+import { UNDERSEA_CABLES, NUCLEAR_FACILITIES, ECONOMIC_CENTERS, SPACEPORTS, CRITICAL_MINERALS, MINERAL_CATEGORIES, SANCTIONED_COUNTRIES_ALPHA2 } from '@/config/geo-map';
+import type { GulfInvestment, CriticalMineralProject } from '@/types';
 import { resolveTradeRouteSegments, TRADE_ROUTES as TRADE_ROUTES_LIST, type TradeRouteSegment, type TradeRouteStatus } from '@/config/trade-routes';
 import type { ScenarioVisualState } from '@/config/scenario-templates';
 import {
@@ -603,6 +603,7 @@ export class DeckGLMap {
   private satelliteDensityMode = false;
   private satelliteOverheadOnly = false;
   private satelliteUserLocation: { lat: number; lng: number } | null = null;
+  private activeMineralTypes = new Set<string>(MINERAL_CATEGORIES.map(c => c.key));
   private iranEvents: IranEvent[] = [];
   private aisDisruptions: AisDisruptionEvent[] = [];
   private aisDensity: AisDensityZone[] = [];
@@ -4156,25 +4157,27 @@ export class DeckGLMap {
   }
 
   private createMineralsLayer(): ScatterplotLayer {
-    // Critical minerals projects
-    return new ScatterplotLayer({
+    // Critical minerals projects filtered by active types
+    const data = CRITICAL_MINERALS.filter((d) => this.activeMineralTypes.has(d.mineral));
+    const colorMap = new Map(MINERAL_CATEGORIES.map((c) => [c.key, c.color]));
+
+    return new ScatterplotLayer<CriticalMineralProject>({
       id: 'minerals-layer',
-      data: CRITICAL_MINERALS,
-      getPosition: (d) => [d.lon, d.lat],
+      data,
+      getPosition: (d: CriticalMineralProject) => [d.lon, d.lat],
       getRadius: 8000,
-      getFillColor: (d) => {
-        // Color by mineral type
-        switch (d.mineral) {
-          case 'Lithium': return [0, 200, 255, 200] as [number, number, number, number]; // Cyan
-          case 'Cobalt': return [100, 100, 255, 200] as [number, number, number, number]; // Blue
-          case 'Rare Earths': return [255, 100, 200, 200] as [number, number, number, number]; // Pink
-          case 'Nickel': return [100, 255, 100, 200] as [number, number, number, number]; // Green
-          default: return [200, 200, 200, 200] as [number, number, number, number]; // Gray
-        }
-      },
+      getFillColor: (d: CriticalMineralProject) =>
+        colorMap.get(d.mineral) || [200, 200, 200, 220],
       radiusMinPixels: 5,
       radiusMaxPixels: 12,
+      stroked: true,
+      getLineColor: [255, 255, 255, 180],
+      lineWidthMinPixels: 1.2,
       pickable: true,
+      updateTriggers: {
+        getPosition: [this.activeMineralTypes],
+        getFillColor: [this.activeMineralTypes],
+      },
     });
   }
 
@@ -5151,8 +5154,26 @@ export class DeckGLMap {
         return { html: `<div class="deckgl-tooltip"><strong>${text(obj.callsign || obj.icao24)}</strong><br/>${obj.altitudeFt?.toLocaleString() ?? 0} ft · ${obj.groundSpeedKts ?? 0} kts · ${Math.round(obj.trackDeg ?? 0)}°</div>` };
       case 'apt-groups-layer':
         return { html: `<div class="deckgl-tooltip"><strong>${text(obj.name)}</strong><br/>${text(obj.aka)}<br/>${t('popups.sponsor')}: ${text(obj.sponsor)}</div>` };
-      case 'minerals-layer':
-        return { html: `<div class="deckgl-tooltip"><strong>${text(obj.name)}</strong><br/>${text(obj.mineral)} - ${text(obj.country)}<br/>${text(obj.operator)}</div>` };
+      case 'minerals-layer': {
+        const mine = obj as CriticalMineralProject;
+        const mineralIcons: Record<string, string> = {
+          'Lithium': '🔋',
+          'Cobalt': '🔷',
+          'Nickel': '🟢',
+          'Rare Earths': '🧲',
+          'Copper': '🟠',
+          'Aluminum': '⚪',
+          'Graphite': '⬛',
+        };
+        const icon = mineralIcons[mine.mineral] || '💎';
+        return {
+          html: `<div class="deckgl-tooltip">
+            <strong>${icon} ${text(mine.name)}</strong><br/>
+            <span>${text(mine.mineral)} · ${text(mine.country)}</span><br/>
+            <span style="opacity:.7">${text(mine.operator)}</span>
+          </div>`,
+        };
+      }
       case 'mining-sites-layer': {
         const statusLabel = obj.status === 'producing' ? '⛏️ Producing' : obj.status === 'development' ? '🔧 Development' : '🔍 Exploration';
         const outputStr = obj.annualOutput ? `<br/><span style="opacity:.75">${text(obj.annualOutput)}</span>` : '';
@@ -5821,6 +5842,36 @@ export class DeckGLMap {
         ${layerConfig.map(({ key, label, icon, premium, explainLabel, hasExplanation }) => {
           const isLocked = premium === 'locked' && !premiumUnlocked;
           const isEnhanced = premium === 'enhanced' && !premiumUnlocked;
+          const mineralSubfilterHtml = key === 'minerals' ? `
+            <div class="mineral-filter-subrow" style="display: ${this.state.layers.minerals ? 'flex' : 'none'}; flex-wrap: wrap; gap: 4px; padding: 4px 6px 6px 24px; margin-top: 2px; width: 100%; box-sizing: border-box;">
+              ${MINERAL_CATEGORIES.map((cat) => {
+                const isActive = this.activeMineralTypes.has(cat.key);
+                return `
+                <button
+                  type="button"
+                  class="mineral-chip ${isActive ? 'active' : ''}"
+                  data-mineral="${cat.key}"
+                  title="${cat.label} (${cat.labelKo})"
+                  style="
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 3px;
+                    padding: 2px 6px;
+                    border-radius: 4px;
+                    font-size: 10px;
+                    cursor: pointer;
+                    background: ${isActive ? `rgba(${cat.color[0]}, ${cat.color[1]}, ${cat.color[2]}, 0.2)` : 'rgba(255,255,255,0.05)'};
+                    border: 1px solid ${isActive ? cat.hexColor : 'rgba(255,255,255,0.15)'};
+                    color: ${isActive ? '#f8fafc' : 'rgba(255,255,255,0.5)'};
+                    transition: all 0.15s ease;
+                    user-select: none;
+                  "
+                >
+                  <span>${cat.icon}</span>
+                  <span>${cat.label}</span>
+                </button>`;
+              }).join('')}
+            </div>` : '';
           return `
           <div class="layer-toggle-row" data-layer="${key}">
             <label class="layer-toggle${isLocked ? ' layer-toggle-locked' : ''}" data-layer="${key}">
@@ -5829,6 +5880,7 @@ export class DeckGLMap {
               <span class="toggle-label">${label}${isLocked ? ' \uD83D\uDD12' : ''}${isEnhanced ? ' <span class="layer-pro-badge">PRO</span>' : ''}</span>
             </label>
             <button type="button" class="layer-explain-btn${hasExplanation ? ' has-layer-explanation' : ''}" data-layer="${key}" aria-label="${explainLabel}">i</button>
+            ${mineralSubfilterHtml}
           </div>`;
         }).join('')}
       </div>
@@ -5927,6 +5979,10 @@ export class DeckGLMap {
           if (this.state.layers.weather && !prevRadar) this.startWeatherRadar();
           else if (!this.state.layers.weather && prevRadar) this.stopWeatherRadar();
           if (this.state.layers.cyberThreats && !prevCyber && !this.aptGroupsLoaded) this.loadAptGroups();
+          if (layer === 'minerals') {
+            const subrow = toggles.querySelector('.mineral-filter-subrow') as HTMLElement | null;
+            if (subrow) subrow.style.display = enabled ? 'flex' : 'none';
+          }
           this.render();
           this.updateLegend();
           this.onLayerChange?.(layer, enabled, 'user');
@@ -5942,6 +5998,32 @@ export class DeckGLMap {
         event.stopPropagation();
         const layer = (button as HTMLElement).getAttribute('data-layer') as keyof MapLayers | null;
         if (layer) this.showLayerExplanation(layer);
+      });
+    });
+
+    // Mineral sub-filter chips
+    toggles.querySelectorAll<HTMLButtonElement>('.mineral-chip').forEach((chip) => {
+      chip.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const mineralKey = chip.getAttribute('data-mineral');
+        if (!mineralKey) return;
+        if (this.activeMineralTypes.has(mineralKey)) {
+          this.activeMineralTypes.delete(mineralKey);
+        } else {
+          this.activeMineralTypes.add(mineralKey);
+        }
+        const isActive = this.activeMineralTypes.has(mineralKey);
+        const cat = MINERAL_CATEGORIES.find((c) => c.key === mineralKey);
+        if (cat) {
+          chip.classList.toggle('active', isActive);
+          chip.style.background = isActive
+            ? `rgba(${cat.color[0]}, ${cat.color[1]}, ${cat.color[2]}, 0.2)`
+            : 'rgba(255,255,255,0.05)';
+          chip.style.borderColor = isActive ? cat.hexColor : 'rgba(255,255,255,0.15)';
+          chip.style.color = isActive ? '#f8fafc' : 'rgba(255,255,255,0.5)';
+        }
+        this.render();
       });
     });
 
@@ -7499,6 +7581,32 @@ export class DeckGLMap {
     if (options.overheadOnly !== undefined) this.satelliteOverheadOnly = options.overheadOnly;
     if (options.userLocation !== undefined) this.satelliteUserLocation = options.userLocation;
     this.render();
+  }
+
+  public setMineralCategoryFilter(types: string[]): void {
+    this.activeMineralTypes = new Set(types);
+    const toggles = this.container.querySelector('.deckgl-layer-toggles');
+    if (toggles) {
+      toggles.querySelectorAll<HTMLButtonElement>('.mineral-chip').forEach((chip) => {
+        const mineralKey = chip.getAttribute('data-mineral');
+        if (!mineralKey) return;
+        const isActive = this.activeMineralTypes.has(mineralKey);
+        const cat = MINERAL_CATEGORIES.find((c) => c.key === mineralKey);
+        if (cat) {
+          chip.classList.toggle('active', isActive);
+          chip.style.background = isActive
+            ? `rgba(${cat.color[0]}, ${cat.color[1]}, ${cat.color[2]}, 0.2)`
+            : 'rgba(255,255,255,0.05)';
+          chip.style.borderColor = isActive ? cat.hexColor : 'rgba(255,255,255,0.15)';
+          chip.style.color = isActive ? '#f8fafc' : 'rgba(255,255,255,0.5)';
+        }
+      });
+    }
+    this.render();
+  }
+
+  public getActiveMineralCategories(): string[] {
+    return Array.from(this.activeMineralTypes);
   }
 
   public setHappinessScores(data: HappinessData): void {

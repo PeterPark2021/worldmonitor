@@ -123,6 +123,7 @@ describe('layer explanation metadata', () => {
       'tradeRoutes',
       'cyberThreats',
       'hotspots',
+      'minerals',
     ]);
 
     assert.deepEqual(new Set(V1_LAYER_EXPLANATION_KEYS), expected);
@@ -297,6 +298,20 @@ describe('layer explanation metadata', () => {
     );
     for (const path of ['scripts/seed-alberta-emergency-alert.mjs', 'scripts/seed-bc-emergency-info.mjs', 'scripts/seed-saskalert.mjs', 'api/health.js', 'src/services/canada-alerts.ts']) {
       assert.ok(canadaAlerts.evidence.includes(path), `canadaAlerts evidence must cite ${path}`);
+    }
+  });
+
+  test('minerals explanation discloses USGS & IEA Critical Minerals source and facility scope', () => {
+    const minerals = getLayerExplanation('minerals');
+
+    assert.match(minerals.source, /USGS & IEA Critical Minerals Market Review/i);
+    assert.match(minerals.confidence, /High/i);
+    assert.ok(
+      minerals.limitations.some(limitation => /primary mine sites and major processing complexes/i.test(limitation)),
+      'minerals limitations must disclose facility scope',
+    );
+    for (const path of ['docs/data-sources.mdx', 'src/config/geo-map.ts']) {
+      assert.ok(minerals.evidence.includes(path), `minerals evidence must cite ${path}`);
     }
   });
 

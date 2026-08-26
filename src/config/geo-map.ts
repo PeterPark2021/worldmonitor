@@ -2726,20 +2726,58 @@ export const SPACEPORTS: Spaceport[] = [
   { id: 'tanegashima', name: 'Tanegashima SC', lat: 30.40, lon: 130.97, country: 'Japan', operator: 'JAXA', status: 'active', launches: 'Low' },
 ];
 
+export interface MineralCategoryConfig {
+  key: string;
+  label: string;
+  labelKo: string;
+  icon: string;
+  color: [number, number, number, number];
+  hexColor: string;
+}
+
+export const MINERAL_CATEGORIES: MineralCategoryConfig[] = [
+  { key: 'Lithium', label: 'Lithium', labelKo: '리튬', icon: '🔋', color: [0, 200, 255, 220], hexColor: '#00c8ff' },
+  { key: 'Cobalt', label: 'Cobalt', labelKo: '코발트', icon: '🔷', color: [59, 130, 246, 220], hexColor: '#3b82f6' },
+  { key: 'Nickel', label: 'Nickel', labelKo: '니켈', icon: '🟢', color: [34, 197, 94, 220], hexColor: '#22c55e' },
+  { key: 'Rare Earths', label: 'Rare Earths', labelKo: '희토류', icon: '🧲', color: [236, 72, 153, 220], hexColor: '#ec4899' },
+  { key: 'Copper', label: 'Copper', labelKo: '구리', icon: '🟠', color: [249, 115, 22, 220], hexColor: '#f97316' },
+  { key: 'Aluminum', label: 'Aluminum', labelKo: '알루미늄', icon: '⚪', color: [56, 189, 248, 220], hexColor: '#38bdf8' },
+  { key: 'Graphite', label: 'Graphite', labelKo: '흑연', icon: '⬛', color: [168, 85, 247, 220], hexColor: '#a855f7' },
+];
+
 export const CRITICAL_MINERALS: CriticalMineralProject[] = [
-  // Lithium
-  { id: 'greenbushes', name: 'Greenbushes', lat: -33.86, lon: 116.01, mineral: 'Lithium', country: 'Australia', operator: 'Talison Lithium', status: 'producing', significance: 'Largest hard-rock lithium mine' },
-  { id: 'atacama', name: 'Salar de Atacama', lat: -23.50, lon: -68.33, mineral: 'Lithium', country: 'Chile', operator: 'SQM/Albemarle', status: 'producing', significance: 'Largest brine lithium source' },
-  { id: 'pilgangoora', name: 'Pilgangoora', lat: -21.03, lon: 118.91, mineral: 'Lithium', country: 'Australia', operator: 'Pilbara Minerals', status: 'producing', significance: 'Major hard-rock deposit' },
-  { id: 'silver_peak', name: 'Silver Peak', lat: 37.75, lon: -117.65, country: 'USA', mineral: 'Lithium', operator: 'Albemarle', status: 'producing', significance: 'Only active US lithium mine' },
-  // Cobalt
-  { id: 'mutanda', name: 'Mutanda', lat: -10.78, lon: 25.80, mineral: 'Cobalt', country: 'DRC', operator: 'Glencore', status: 'producing', significance: 'World largest cobalt mine' },
-  { id: 'tenke', name: 'Tenke Fungurume', lat: -10.61, lon: 26.16, mineral: 'Cobalt', country: 'DRC', operator: 'CMOC', status: 'producing', significance: 'Major Chinese-owned cobalt source' },
-  // Rare Earths
-  { id: 'bayan_obo', name: 'Bayan Obo', lat: 41.76, lon: 109.95, mineral: 'Rare Earths', country: 'China', operator: 'China Northern Rare Earth', status: 'producing', significance: 'World largest REE mine (45% global production)' },
-  { id: 'mountain_pass', name: 'Mountain Pass', lat: 35.47, lon: -115.53, mineral: 'Rare Earths', country: 'USA', operator: 'MP Materials', status: 'producing', significance: 'Only major US REE mine' },
-  { id: 'mount_weld', name: 'Mount Weld', lat: -28.86, lon: 122.17, mineral: 'Rare Earths', country: 'Australia', operator: 'Lynas', status: 'producing', significance: 'Major non-Chinese REE source' },
-  // Nickel
-  { id: 'wedabay', name: 'Weda Bay', lat: 0.47, lon: 127.94, mineral: 'Nickel', country: 'Indonesia', operator: 'Tsingshan/Eramet', status: 'producing', significance: 'Massive nickel pig iron production' },
-  { id: 'norilsk', name: 'Norilsk', lat: 69.33, lon: 88.21, mineral: 'Nickel', country: 'Russia', operator: 'Nornickel', status: 'producing', significance: 'Major palladium/nickel source' },
+  // 1. Lithium (리튬)
+  { id: 'atacama', name: 'Salar de Atacama', lat: -23.50, lon: -68.33, mineral: 'Lithium', country: 'Chile', operator: 'SQM / Albemarle', status: 'producing', significance: 'Largest brine lithium source in the world' },
+  { id: 'greenbushes', name: 'Greenbushes', lat: -33.86, lon: 116.01, mineral: 'Lithium', country: 'Australia', operator: 'Talison Lithium', status: 'producing', significance: 'Largest hard-rock spodumene lithium mine' },
+  { id: 'silver_peak', name: 'Silver Peak', lat: 37.75, lon: -117.65, mineral: 'Lithium', country: 'USA', operator: 'Albemarle', status: 'producing', significance: 'Only active operational lithium brine mine in the US' },
+  { id: 'pilgangoora', name: 'Pilgangoora', lat: -21.03, lon: 118.91, mineral: 'Lithium', country: 'Australia', operator: 'Pilbara Minerals', status: 'producing', significance: 'Major hard-rock deposit in Pilbara' },
+
+  // 2. Cobalt (코발트)
+  { id: 'tenke', name: 'Tenke Fungurume', lat: -10.61, lon: 26.16, mineral: 'Cobalt', country: 'DRC', operator: 'CMOC', status: 'producing', significance: 'Major Chinese-owned copper-cobalt mine' },
+  { id: 'mutoshi', name: 'Mutoshi', lat: -10.70, lon: 25.48, mineral: 'Cobalt', country: 'DRC', operator: 'Chemaf / Trafigura', status: 'development', significance: 'Large-scale mechanized copper-cobalt processing project in Kolwezi' },
+  { id: 'mutanda', name: 'Mutanda', lat: -10.78, lon: 25.80, mineral: 'Cobalt', country: 'DRC', operator: 'Glencore', status: 'producing', significance: 'One of the world largest cobalt producing mines' },
+
+  // 3. Nickel (니켈)
+  { id: 'morowali', name: 'Morowali Industrial Park (IMIP)', lat: -2.83, lon: 122.15, mineral: 'Nickel', country: 'Indonesia', operator: 'Tsingshan / IMIP', status: 'producing', significance: 'World largest integrated nickel pig iron and HPAL battery chemical cluster' },
+  { id: 'norilsk', name: 'Norilsk', lat: 69.33, lon: 88.21, mineral: 'Nickel', country: 'Russia', operator: 'Nornickel', status: 'producing', significance: 'World leading high-grade nickel and palladium mining/smelting complex' },
+  { id: 'wedabay', name: 'Weda Bay', lat: 0.47, lon: 127.94, mineral: 'Nickel', country: 'Indonesia', operator: 'Tsingshan / Eramet', status: 'producing', significance: 'Massive nickel laterite mining and smelting hub on Halmahera' },
+
+  // 4. Rare Earths (희토류)
+  { id: 'bayan_obo', name: 'Bayan Obo / Baotou', lat: 41.76, lon: 109.95, mineral: 'Rare Earths', country: 'China', operator: 'China Northern Rare Earth', status: 'producing', significance: 'World largest REE mine (over 40% of global rare earth production)' },
+  { id: 'mountain_pass', name: 'Mountain Pass', lat: 35.47, lon: -115.53, mineral: 'Rare Earths', country: 'USA', operator: 'MP Materials', status: 'producing', significance: 'Only major operational open-pit REE mine and processing facility in the US' },
+  { id: 'mount_weld', name: 'Mount Weld', lat: -28.86, lon: 122.17, mineral: 'Rare Earths', country: 'Australia', operator: 'Lynas', status: 'producing', significance: 'Major high-grade non-Chinese REE mining source' },
+
+  // 5. Copper (구리)
+  { id: 'escondida', name: 'Escondida', lat: -24.27, lon: -69.07, mineral: 'Copper', country: 'Chile', operator: 'BHP / Rio Tinto', status: 'producing', significance: 'World largest copper producing mine by volume' },
+  { id: 'kamoa_kakula', name: 'Kamoa-Kakula', lat: -10.82, lon: 25.32, mineral: 'Copper', country: 'DRC', operator: 'Ivanhoe Mines / Zijin Mining', status: 'producing', significance: 'Ultra-high-grade copper complex with low carbon footprint' },
+
+  // 6. Aluminum / Bauxite (알루미늄)
+  { id: 'weipa', name: 'Weipa Bauxite', lat: -12.63, lon: 141.87, mineral: 'Aluminum', country: 'Australia', operator: 'Rio Tinto', status: 'producing', significance: 'Major global bauxite mining and export hub on Cape York' },
+  { id: 'boke', name: 'Boké Mine Corridor', lat: 10.93, lon: -14.29, mineral: 'Aluminum', country: 'Guinea', operator: 'SMB-Winning Consortium', status: 'producing', significance: 'Leading global bauxite mining corridor feeding international alumina refineries' },
+  { id: 'shanxi_aluminum', name: 'Shanxi Aluminum Complex', lat: 37.87, lon: 112.55, mineral: 'Aluminum', country: 'China', operator: 'Chalco', status: 'producing', significance: 'Major Chinese alumina refining and aluminum smelting base' },
+  { id: 'kalimantan_alumina', name: 'West Kalimantan Alumina', lat: -0.05, lon: 109.33, mineral: 'Aluminum', country: 'Indonesia', operator: 'Inalum / Antam', status: 'producing', significance: 'Strategic Southeast Asian bauxite refinery and smelter complex' },
+
+  // 7. Graphite (흑연)
+  { id: 'heilongjiang_graphite', name: 'Heilongjiang LuBei Graphite', lat: 47.58, lon: 130.86, mineral: 'Graphite', country: 'China', operator: 'China Minmetals', status: 'producing', significance: 'World largest natural flake and spherical graphite anode manufacturing cluster' },
+  { id: 'balama', name: 'Balama Graphite', lat: -13.34, lon: 38.56, mineral: 'Graphite', country: 'Mozambique', operator: 'Syrah Resources', status: 'producing', significance: 'Largest integrated natural flake graphite operation in Africa' },
 ];
