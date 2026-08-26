@@ -52,6 +52,7 @@
 
 - **Curated news feeds** across global and regional categories, AI-synthesized into briefs
 - **Dual map engine** — 3D globe (globe.gl) and WebGL flat map (deck.gl) with a shared map-layer catalog
+- **Real-time satellite tracking & telemetry** — SGP4 orbit propagation via Web Workers, CelesTrak TLE integration, 90-minute forward orbit projections, telemetry card, and GPU InstancedMesh 3D rendering for large constellations (Starlink, space stations, weather, active satellites)
 - **Panel inventory** — concrete panel implementations across specialized variants
 - **Cross-stream correlation** — military, economic, disaster, and escalation signal convergence
 - **Country Instability Index (CII)** — server-authoritative CII v8 stress scoring for the Tier-1 registry

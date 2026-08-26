@@ -567,7 +567,10 @@ export class GlobeMap {
   private repairShipMarkers: RepairShipMarker[] = [];
   private aisMarkers: AisDisruptionMarker[] = [];
   private satelliteMarkers: SatelliteMarker[] = [];
+  private satInstancedMesh: any = null;
   private satelliteTrailPaths: GlobePath[] = [];
+  private selectedOrbitPath: GlobePath | null = null;
+  private onSatelliteClickCb: ((sat: SatelliteMarker) => void) | null = null;
   private stormTrackPaths: GlobePath[] = [];
   private stormConePolygons: GlobePolygon[] = [];
   private satelliteFootprintMarkers: SatFootprintMarker[] = [];
@@ -887,6 +890,7 @@ export class GlobeMap {
       .pathColor((d: GlobePath) => {
         if (!d) return 'rgba(180,160,255,0.6)';
         if (d.pathType === 'orbit') {
+          if (d.status === 'selected') return 'rgba(0, 225, 255, 0.95)';
           const colors: Record<string, string> = { CN: 'rgba(255,32,32,0.4)', RU: 'rgba(255,136,0,0.4)', US: 'rgba(68,136,255,0.4)', EU: 'rgba(68,204,68,0.4)' };
           return colors[d.country || ''] || 'rgba(200,200,255,0.3)';
         }
@@ -910,14 +914,14 @@ export class GlobeMap {
       })
       .pathStroke((d: GlobePath) => {
         if (!d) return 0.6;
-        if (d.pathType === 'orbit') return 0.3;
+        if (d.pathType === 'orbit') return d.status === 'selected' ? 1.2 : 0.3;
         if (d.pathType === 'cable') return 0.3;
         if (d.pathType === 'stormTrack' || d.pathType === 'stormHistory') return 1.2;
         return 0.6;
       })
       .pathDashLength((d: GlobePath) => {
         if (!d) return 0.6;
-        if (d.pathType === 'orbit') return 0.4;
+        if (d.pathType === 'orbit') return d.status === 'selected' ? 0.9 : 0.4;
         if (d.pathType === 'cable') return 1;
         if (d.pathType === 'stormTrack') return 0.8;
         if (d.pathType === 'stormHistory') return 1;
@@ -925,7 +929,7 @@ export class GlobeMap {
       })
       .pathDashGap((d: GlobePath) => {
         if (!d) return 0.25;
-        if (d.pathType === 'orbit') return 0.15;
+        if (d.pathType === 'orbit') return d.status === 'selected' ? 0.05 : 0.15;
         if (d.pathType === 'cable') return 0;
         if (d.pathType === 'stormTrack') return 0.4;
         if (d.pathType === 'stormHistory') return 0;
@@ -1441,6 +1445,9 @@ export class GlobeMap {
         y,
       });
       return;
+    }
+    if (d._kind === 'satellite') {
+      this.onSatelliteClickCb?.(d as SatelliteMarker);
     }
     this.showMarkerTooltip(d, anchor);
   }
@@ -2321,7 +2328,9 @@ export class GlobeMap {
     const paths = (showCables && showPipelines)
       ? this.globePaths
       : this.globePaths.filter(p => p.pathType === 'cable' ? showCables : showPipelines);
-    const orbitPaths = this.layers.satellites ? this.satelliteTrailPaths : [];
+    const orbitPaths = this.layers.satellites
+      ? (this.selectedOrbitPath ? [...this.satelliteTrailPaths, this.selectedOrbitPath] : this.satelliteTrailPaths)
+      : [];
     const stormPaths = this.layers.natural ? this.stormTrackPaths : [];
     (this.globe as any).pathsData([...paths, ...orbitPaths, ...stormPaths]);
   }
@@ -3774,42 +3783,128 @@ export class GlobeMap {
     scene.add(this.satBeamGroup);
   }
 
-  public setSatellites(positions: SatellitePosition[]): void {
-    this.satelliteMarkers = positions.map(s => ({
-      _kind: 'satellite' as const,
-      _lat: s.lat,
-      _lng: s.lng,
-      id: s.noradId,
-      name: s.name,
-      country: s.country,
-      type: s.type,
-      alt: s.alt,
-      velocity: s.velocity,
-      inclination: s.inclination,
-    }));
+  private async rebuildSatMesh(positions: SatellitePosition[]): Promise<void> {
+    if (!this.globe || this.destroyed || this.webglLost) return;
+    const THREE = await import('three');
+    const scene = this.globe.scene();
 
-    this.satelliteFootprintMarkers = positions.map(s => ({
-      _kind: 'satFootprint' as const,
-      _lat: s.lat,
-      _lng: s.lng,
-      country: s.country,
-      noradId: s.noradId,
-    }));
+    if (this.satInstancedMesh) {
+      scene.remove(this.satInstancedMesh);
+      if (this.satInstancedMesh.geometry) this.satInstancedMesh.geometry.dispose();
+      if (this.satInstancedMesh.material) this.satInstancedMesh.material.dispose();
+      this.satInstancedMesh = null;
+    }
+
+    if (!this.layers.satellites || positions.length === 0) return;
+
+    const count = positions.length;
+    const sphereGeo = new THREE.SphereGeometry(0.55, 6, 6);
+    const sphereMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.9,
+    });
+
+    const instancedMesh = new THREE.InstancedMesh(sphereGeo, sphereMat, count);
+    instancedMesh.name = 'satInstancedMesh';
+
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+    const colorMap: Record<string, number> = {
+      CN: 0xff2020, RU: 0xff8800, US: 0x00d4ff, EU: 0x44cc44,
+      KR: 0xaa66ff, IN: 0xff66aa, TR: 0xff4466, OTHER: 0x38bdf8,
+    };
+
+    for (let i = 0; i < count; i++) {
+      const s = positions[i]!;
+      const coords = GlobeMap.latLngAltToVec3(s.lat, s.lng, s.alt, THREE.Vector3);
+      dummy.position.copy(coords);
+      dummy.scale.setScalar(s.type === 'stations' ? 2.0 : 1.0);
+      dummy.updateMatrix();
+
+      instancedMesh.setMatrixAt(i, dummy.matrix);
+
+      const hex = colorMap[s.country] ?? 0x38bdf8;
+      color.setHex(hex);
+      instancedMesh.setColorAt(i, color);
+    }
+
+    instancedMesh.instanceMatrix.needsUpdate = true;
+    if (instancedMesh.instanceColor) {
+      instancedMesh.instanceColor.needsUpdate = true;
+    }
+
+    this.satInstancedMesh = instancedMesh;
+    scene.add(instancedMesh);
+  }
+
+  public setSatellites(positions: SatellitePosition[]): void {
+    const isDenseConstellation = positions.length > 50;
+
+    // For dense constellations (e.g. Starlink with thousands of satellites),
+    // we bypass creating thousands of HTML DOM markers to keep main thread at 60 FPS,
+    // relying on GPU InstancedMesh batch rendering.
+    if (isDenseConstellation) {
+      this.satelliteMarkers = [];
+      this.satelliteFootprintMarkers = [];
+    } else {
+      this.satelliteMarkers = positions.map(s => ({
+        _kind: 'satellite' as const,
+        _lat: s.lat,
+        _lng: s.lng,
+        id: s.noradId,
+        name: s.name,
+        country: s.country,
+        type: s.type,
+        alt: s.alt,
+        velocity: s.velocity,
+        inclination: s.inclination,
+      }));
+
+      this.satelliteFootprintMarkers = positions.map(s => ({
+        _kind: 'satFootprint' as const,
+        _lat: s.lat,
+        _lng: s.lng,
+        country: s.country,
+        noradId: s.noradId,
+      }));
+    }
 
     this.satelliteTrailPaths = positions
       .filter(s => s.trail && s.trail.length > 1)
       .map(s => ({
         id: `orbit-${s.noradId}`,
         name: s.name,
-        points: [[s.lng, s.lat, s.alt], ...s.trail],
+        points: [[s.lng, s.lat, s.alt], ...s.trail!],
         pathType: 'orbit' as const,
         status: 'active',
         country: s.country,
       }));
 
-    this.rebuildSatBeams(positions);
+    void this.rebuildSatMesh(positions);
+    void this.rebuildSatBeams(isDenseConstellation ? positions.slice(0, 15) : positions);
     this.flushMarkers();
     this.flushPaths();
+  }
+
+  public setSelectedOrbitPath(points: number[][] | null, noradId?: string, name?: string, country?: string): void {
+    if (!points || points.length === 0) {
+      this.selectedOrbitPath = null;
+    } else {
+      this.selectedOrbitPath = {
+        id: `selected-orbit-${noradId || 'custom'}`,
+        name: `${name || 'Satellite'} Orbit Track`,
+        points,
+        pathType: 'orbit',
+        status: 'selected',
+        country,
+      };
+    }
+    this.flushPaths();
+  }
+
+  public onSatelliteClicked(cb: (sat: SatelliteMarker) => void): void {
+    this.onSatelliteClickCb = cb;
   }
   public setTechEvents(events: Array<{ id: string; title: string; lat: number; lng: number; country: string; daysUntil: number; [key: string]: any }>): void {
     this.techMarkers = (events ?? []).filter(e => e.lat != null && e.lng != null).map(e => ({
@@ -4080,6 +4175,12 @@ export class GlobeMap {
         if (child.material) child.material.dispose();
       });
       this.satBeamGroup = null;
+    }
+    if (this.satInstancedMesh && scene) {
+      scene.remove(this.satInstancedMesh);
+      if (this.satInstancedMesh.geometry) this.satInstancedMesh.geometry.dispose();
+      if (this.satInstancedMesh.material) this.satInstancedMesh.material.dispose();
+      this.satInstancedMesh = null;
     }
     for (const obj of [this.outerGlow, this.innerGlow, this.starField, this.cyanLight]) {
       if (!obj) continue;

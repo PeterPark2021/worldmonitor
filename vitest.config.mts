@@ -18,6 +18,8 @@ export default defineConfig({
       "convex/__tests__/**/*.test.ts",
       "server/__tests__/**/*.test.ts",
       "src/services/correlation-engine/**/*.test.ts",
+      "src/services/satellite/**/*.test.ts",
+      "src/components/**/*.test.ts",
     ],
   },
 });

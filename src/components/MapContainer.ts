@@ -230,6 +230,8 @@ export class MapContainer {
   private cachedRadiationObservations: RadiationObservation[] | null = null;
   private cachedGpsJamming: GpsJamHex[] | null = null;
   private cachedSatellites: SatellitePosition[] | null = null;
+  private cachedSelectedOrbit: { points: number[][]; noradId?: string; name?: string; country?: string } | null = null;
+  private onSatelliteClickCb: ((sat: any) => void) | null = null;
   private cachedDiseaseOutbreaks: DiseaseOutbreakItem[] | null = null;
   private cachedCyberThreats: CyberThreat[] | null = null;
   private cachedIranEvents: IranEvent[] | null = null;
@@ -748,6 +750,8 @@ export class MapContainer {
       });
     }
     if (this.cachedSatellites) this.setSatellites(this.cachedSatellites);
+    if (this.cachedSelectedOrbit) this.globeMap?.setSelectedOrbitPath(this.cachedSelectedOrbit.points, this.cachedSelectedOrbit.noradId, this.cachedSelectedOrbit.name, this.cachedSelectedOrbit.country);
+    if (this.onSatelliteClickCb) this.globeMap?.onSatelliteClicked(this.onSatelliteClickCb);
     if (this.cachedDiseaseOutbreaks) this.setDiseaseOutbreaks(this.cachedDiseaseOutbreaks);
     if (this.cachedCyberThreats) this.setCyberThreats(this.cachedCyberThreats);
     if (this.cachedIranEvents) this.setIranEvents(this.cachedIranEvents);
@@ -1174,6 +1178,20 @@ export class MapContainer {
   public setSatellites(positions: SatellitePosition[]): void {
     this.cachedSatellites = positions;
     if (this.useGlobe) { this.globeMap?.setSatellites(positions); return; }
+  }
+
+  public setSelectedOrbitPath(points: number[][] | null, noradId?: string, name?: string, country?: string): void {
+    this.cachedSelectedOrbit = points ? { points, noradId, name, country } : null;
+    if (this.useGlobe) {
+      this.globeMap?.setSelectedOrbitPath(points, noradId, name, country);
+    }
+  }
+
+  public onSatelliteClicked(cb: (sat: any) => void): void {
+    this.onSatelliteClickCb = cb;
+    if (this.globeMap) {
+      this.globeMap.onSatelliteClicked(cb);
+    }
   }
 
   public setDiseaseOutbreaks(outbreaks: DiseaseOutbreakItem[]): void {
