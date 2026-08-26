@@ -67,7 +67,7 @@ export const DEFAULT_MAP_LAYERS: MapLayers = {
 
   // ── Non-energy layers (DISABLED) ──────────────────────────────────────────
   gpsJamming: false,
-  satellites: false,
+  satellites: true,
   iranAttacks: false,
   conflicts: false,
   bases: false,
@@ -134,7 +134,7 @@ export const MOBILE_DEFAULT_MAP_LAYERS: MapLayers = {
 
   // All others disabled on mobile
   gpsJamming: false,
-  satellites: false,
+  satellites: true,
   iranAttacks: false,
   conflicts: false,
   bases: false,

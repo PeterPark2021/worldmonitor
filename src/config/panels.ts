@@ -139,7 +139,7 @@ const FULL_PANELS: Record<string, PanelConfig> = {
 const FULL_MAP_LAYERS: MapLayers = {
   iranAttacks: IRAN_ATTACKS_ENABLED && !_desktop,
   gpsJamming: false,
-  satellites: false,
+  satellites: true,
 
 
   conflicts: true,
@@ -209,7 +209,7 @@ const FULL_MAP_LAYERS: MapLayers = {
 const FULL_MOBILE_MAP_LAYERS: MapLayers = {
   iranAttacks: IRAN_ATTACKS_ENABLED,
   gpsJamming: false,
-  satellites: false,
+  satellites: true,
 
 
   conflicts: true,
@@ -322,7 +322,7 @@ const TECH_PANELS: Record<string, PanelConfig> = {
 
 const TECH_MAP_LAYERS: MapLayers = {
   gpsJamming: false,
-  satellites: false,
+  satellites: true,
 
 
   conflicts: false,
@@ -386,7 +386,7 @@ const TECH_MAP_LAYERS: MapLayers = {
 
 const TECH_MOBILE_MAP_LAYERS: MapLayers = {
   gpsJamming: false,
-  satellites: false,
+  satellites: true,
 
 
   conflicts: false,
@@ -529,7 +529,7 @@ const FINANCE_PANELS: Record<string, PanelConfig> = {
 
 const FINANCE_MAP_LAYERS: MapLayers = {
   gpsJamming: false,
-  satellites: false,
+  satellites: true,
 
 
   conflicts: false,
@@ -593,7 +593,7 @@ const FINANCE_MAP_LAYERS: MapLayers = {
 
 const FINANCE_MOBILE_MAP_LAYERS: MapLayers = {
   gpsJamming: false,
-  satellites: false,
+  satellites: true,
 
 
   conflicts: false,
@@ -673,7 +673,7 @@ const HAPPY_PANELS: Record<string, PanelConfig> = {
 
 const HAPPY_MAP_LAYERS: MapLayers = {
   gpsJamming: false,
-  satellites: false,
+  satellites: true,
 
 
   conflicts: false,
@@ -737,7 +737,7 @@ const HAPPY_MAP_LAYERS: MapLayers = {
 
 const HAPPY_MOBILE_MAP_LAYERS: MapLayers = {
   gpsJamming: false,
-  satellites: false,
+  satellites: true,
 
 
   conflicts: false,
@@ -847,7 +847,7 @@ const COMMODITY_PANELS: Record<string, PanelConfig> = {
 
 const COMMODITY_MAP_LAYERS: MapLayers = {
   gpsJamming: false,
-  satellites: false,
+  satellites: true,
 
 
   conflicts: false,
@@ -911,7 +911,7 @@ const COMMODITY_MAP_LAYERS: MapLayers = {
 
 const COMMODITY_MOBILE_MAP_LAYERS: MapLayers = {
   gpsJamming: false,
-  satellites: false,
+  satellites: true,
 
 
   conflicts: false,
@@ -1017,7 +1017,7 @@ const ENERGY_PANELS: Record<string, PanelConfig> = {
 
 const ENERGY_MAP_LAYERS: MapLayers = {
   gpsJamming: false,
-  satellites: false,
+  satellites: true,
   conflicts: false,
   bases: false,
   cables: false,
@@ -1082,7 +1082,7 @@ const ENERGY_MAP_LAYERS: MapLayers = {
 
 const ENERGY_MOBILE_MAP_LAYERS: MapLayers = {
   gpsJamming: false,
-  satellites: false,
+  satellites: true,
   conflicts: false,
   bases: false,
   cables: false,
