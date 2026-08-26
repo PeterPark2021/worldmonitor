@@ -45,7 +45,46 @@ export class SatelliteService {
   }
 
   /**
-   * Fetches TLE orbital elements from CelesTrak GP API and caches them for 4 hours.
+   * Fetches raw TLE text with automatic CORS fallback proxies.
+   * If direct CelesTrak call fails (e.g. CORS block in production HTTPS),
+   * sequentially tries allorigins and corsproxy.io proxies.
+   */
+  public async fetchRawTLE(group: string): Promise<string> {
+    const directUrl = `https://celestrak.org/NORAD/elements/gp.php?GROUP=${encodeURIComponent(group)}&FORMAT=tle`;
+    const candidateUrls = [
+      directUrl,
+      `https://api.allorigins.win/raw?url=${encodeURIComponent(directUrl)}`,
+      `https://corsproxy.io/?url=${encodeURIComponent(directUrl)}`,
+    ];
+
+    let lastError: unknown = null;
+
+    for (const url of candidateUrls) {
+      try {
+        const response = await globalThis.fetch(url, {
+          headers: {
+            'User-Agent': 'WorldMonitor/2.0 (Satellite Tracking)',
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error(`Endpoint returned HTTP ${response.status}`);
+        }
+
+        const rawText = await response.text();
+        if (rawText && (rawText.includes('1 ') || rawText.includes('2 '))) {
+          return rawText;
+        }
+      } catch (err) {
+        lastError = err;
+      }
+    }
+
+    throw lastError || new Error(`Failed to fetch TLE data for group '${group}' from all endpoints`);
+  }
+
+  /**
+   * Fetches TLE orbital elements from CelesTrak GP API (with CORS proxy fallbacks) and caches them for 4 hours.
    *
    * @param group The CelesTrak group name (e.g., 'stations', 'active', 'visual', etc.)
    * @returns Array of parsed TLE records
@@ -58,20 +97,8 @@ export class SatelliteService {
       return cached;
     }
 
-    const url = `https://celestrak.org/NORAD/elements/gp.php?GROUP=${encodeURIComponent(group)}&FORMAT=tle`;
-
     try {
-      const response = await globalThis.fetch(url, {
-        headers: {
-          'User-Agent': 'WorldMonitor/2.0 (Satellite Tracking)',
-        },
-      });
-
-      if (!response.ok) {
-        throw new Error(`CelesTrak API returned HTTP ${response.status}`);
-      }
-
-      const rawText = await response.text();
+      const rawText = await this.fetchRawTLE(group);
       const parsed = this.parseTLEText(rawText);
 
       if (parsed.length === 0) {

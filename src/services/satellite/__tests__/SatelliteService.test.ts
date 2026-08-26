@@ -85,6 +85,54 @@ describe('SatelliteService', () => {
       expect(fourthResult).toEqual(firstResult);
     });
 
+    it('falls back to allorigins CORS proxy when direct CelesTrak call fails', async () => {
+      const mockFetch = vi.fn()
+        .mockRejectedValueOnce(new TypeError('Failed to fetch (CORS blocked)'))
+        .mockResolvedValueOnce({
+          ok: true,
+          text: () => Promise.resolve(CELESTRAK_SAMPLE_RESPONSE),
+        });
+      globalThis.fetch = mockFetch;
+
+      const tles = await service.fetchTLE('stations');
+
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        1,
+        'https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=tle',
+        expect.any(Object),
+      );
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        2,
+        'https://api.allorigins.win/raw?url=https%3A%2F%2Fcelestrak.org%2FNORAD%2Felements%2Fgp.php%3FGROUP%3Dstations%26FORMAT%3Dtle',
+        expect.any(Object),
+      );
+      expect(tles).toHaveLength(2);
+      expect(tles[0]?.name).toBe('ISS (ZARYA)');
+    });
+
+    it('falls back to corsproxy.io when direct and allorigins proxy fail', async () => {
+      const mockFetch = vi.fn()
+        .mockRejectedValueOnce(new TypeError('Failed to fetch (CORS blocked)'))
+        .mockResolvedValueOnce({ ok: false, status: 503 })
+        .mockResolvedValueOnce({
+          ok: true,
+          text: () => Promise.resolve(CELESTRAK_SAMPLE_RESPONSE),
+        });
+      globalThis.fetch = mockFetch;
+
+      const tles = await service.fetchTLE('stations');
+
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+      expect(mockFetch).toHaveBeenNthCalledWith(
+        3,
+        'https://corsproxy.io/?url=https%3A%2F%2Fcelestrak.org%2FNORAD%2Felements%2Fgp.php%3FGROUP%3Dstations%26FORMAT%3Dtle',
+        expect.any(Object),
+      );
+      expect(tles).toHaveLength(2);
+      expect(tles[0]?.name).toBe('ISS (ZARYA)');
+    });
+
     it('handles network errors gracefully and throws descriptive error if no cache exists', async () => {
       globalThis.fetch = vi.fn().mockRejectedValue(new Error('Network error'));
 
