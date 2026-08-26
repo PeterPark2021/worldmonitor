@@ -3906,6 +3906,11 @@ export class GlobeMap {
   public onSatelliteClicked(cb: (sat: SatelliteMarker) => void): void {
     this.onSatelliteClickCb = cb;
   }
+
+  public flyTo(lat: number, lng: number, altitude = 1.5): void {
+    if (!this.globe || this.destroyed || this.webglLost) return;
+    this.moveViewport({ lat, lng, altitude }, 1000);
+  }
   public setTechEvents(events: Array<{ id: string; title: string; lat: number; lng: number; country: string; daysUntil: number; [key: string]: any }>): void {
     this.techMarkers = (events ?? []).filter(e => e.lat != null && e.lng != null).map(e => ({
       _kind: 'tech' as const,

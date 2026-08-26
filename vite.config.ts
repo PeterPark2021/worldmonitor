@@ -155,7 +155,7 @@ const PANEL_CLUSTER: Record<string, PanelChunkName> = {
   Monitor: 'panels-intel', PinnedWebcams: 'panels-intel',
   Prediction: 'panels-intel', ProgressCharts: 'panels-intel',
   RegionalIntelligenceBoard: 'panels-intel',
-  Regulation: 'panels-intel',
+  Regulation: 'panels-intel', SatelliteTelemetry: 'panels-intel',
   // Disasters / climate / connectivity / society
   ClimateAnomaly: 'panels-risk', Counters: 'panels-risk',
   DiseaseOutbreaks: 'panels-risk',

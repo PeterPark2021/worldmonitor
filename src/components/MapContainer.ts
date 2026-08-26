@@ -17,6 +17,7 @@ import { isProTierResolved } from '@/services/widget-store';
 import type { MapComponent, MapComponentOptions } from './Map';
 import type { DeckGLMap, DeckMapView, CountryClickPayload } from './DeckGLMap';
 import type { GlobeMap } from './GlobeMap';
+import { SatelliteLayer } from './SatelliteLayer';
 import type {
   MapLayers,
   Hotspot,
@@ -232,6 +233,7 @@ export class MapContainer {
   private cachedSatellites: SatellitePosition[] | null = null;
   private cachedSelectedOrbit: { points: number[][]; noradId?: string; name?: string; country?: string } | null = null;
   private onSatelliteClickCb: ((sat: any) => void) | null = null;
+  private satelliteLayer: SatelliteLayer | null = null;
   private cachedDiseaseOutbreaks: DiseaseOutbreakItem[] | null = null;
   private cachedCyberThreats: CyberThreat[] | null = null;
   private cachedIranEvents: IranEvent[] | null = null;
@@ -275,6 +277,7 @@ export class MapContainer {
 
     // init() attaches the resize observer synchronously (before its first await),
     // so the constructor does not need to start it separately.
+    this.initSatelliteLayer();
     void this.init();
   }
 
@@ -780,6 +783,7 @@ export class MapContainer {
     }
     for (const [layer, loading] of this.layerLoadingState) this.setLayerLoading(layer, loading);
     for (const [layer, hasData] of this.layerReadyState) this.setLayerReady(layer, hasData);
+    this.ensureSatelliteLayerAttached();
     if (this.cachedScenarioState !== undefined) this.applyScenarioState(this.cachedScenarioState);
     for (const layer of this.hiddenLayerToggles) this.hideLayerToggle(layer);
   }
@@ -1191,6 +1195,65 @@ export class MapContainer {
     this.onSatelliteClickCb = cb;
     if (this.globeMap) {
       this.globeMap.onSatelliteClicked(cb);
+    }
+  }
+
+  public getSatelliteLayer(): SatelliteLayer | null {
+    return this.satelliteLayer;
+  }
+
+  public flyTo(lat: number, lng: number, zoomOrAlt = 1.5): void {
+    if (this.useGlobe && this.globeMap) {
+      this.globeMap.flyTo(lat, lng, zoomOrAlt);
+    } else {
+      this.setCenter(lat, lng, zoomOrAlt);
+    }
+  }
+
+  private initSatelliteLayer(): void {
+    if (this.satelliteLayer) return;
+
+    this.satelliteLayer = new SatelliteLayer({
+      mapTarget: this,
+      activeGroup: 'stations',
+      autoStart: true,
+    });
+
+    this.ensureSatelliteLayerAttached();
+
+    this.onSatelliteClicked((sat) => {
+      this.satelliteLayer?.selectSatellite(sat?.id ?? null);
+    });
+  }
+
+  private ensureSatelliteLayerAttached(): void {
+    if (!this.satelliteLayer) return;
+
+    const filterControl = this.satelliteLayer.getFilterControl();
+    if (filterControl) {
+      const filterEl = filterControl.getElement();
+      if (!this.container.contains(filterEl)) {
+        filterEl.classList.add('map-satellite-filter-bar');
+        filterEl.style.position = 'absolute';
+        filterEl.style.top = '12px';
+        filterEl.style.left = '50%';
+        filterEl.style.transform = 'translateX(-50%)';
+        filterEl.style.zIndex = '50';
+        this.container.appendChild(filterEl);
+      }
+    }
+
+    const telemetryPanel = this.satelliteLayer.getTelemetryPanel();
+    if (telemetryPanel) {
+      const telemetryEl = telemetryPanel.getElement();
+      if (!this.container.contains(telemetryEl)) {
+        telemetryEl.classList.add('map-satellite-telemetry-card');
+        telemetryEl.style.position = 'absolute';
+        telemetryEl.style.right = '16px';
+        telemetryEl.style.bottom = '24px';
+        telemetryEl.style.zIndex = '50';
+        this.container.appendChild(telemetryEl);
+      }
     }
   }
 
@@ -1769,5 +1832,7 @@ export class MapContainer {
     this.layerReadyState.clear();
     this.cachedScenarioState = undefined;
     this.escalationGettersRequested = false;
+    this.satelliteLayer?.destroy();
+    this.satelliteLayer = null;
   }
 }
