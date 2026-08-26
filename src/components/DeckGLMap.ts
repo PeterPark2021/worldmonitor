@@ -56,6 +56,7 @@ import type { ClimateAnomaly } from '@/services/climate';
 import type { RadiationObservation } from '@/services/radiation';
 import type { SatellitePosition } from '@/services/satellites';
 import { ArcLayer } from '@deck.gl/layers';
+import { HeatmapLayer } from '@deck.gl/aggregation-layers';
 import type { WeatherAlert } from '@/services/weather';
 import type { CanadaRoadRecord } from '@/services/canada-roads';
 import type { CanadaAlert } from '@/services/canada-alerts';
@@ -599,6 +600,9 @@ export class DeckGLMap {
   private satellites: SatellitePosition[] = [];
   private selectedOrbitPath: { points: number[][]; noradId?: string; name?: string; country?: string } | null = null;
   private onSatelliteClickCb: ((sat: any) => void) | null = null;
+  private satelliteDensityMode = false;
+  private satelliteOverheadOnly = false;
+  private satelliteUserLocation: { lat: number; lng: number } | null = null;
   private iranEvents: IranEvent[] = [];
   private aisDisruptions: AisDisruptionEvent[] = [];
   private aisDensity: AisDensityZone[] = [];
@@ -2287,9 +2291,9 @@ export class DeckGLMap {
       layers.push(this.createImageryFootprintLayer(filteredImageryScenes));
     }
 
-    // Satellites tracking layer (real-time SGP4 positions)
+    // Satellites tracking layer (real-time SGP4 positions & LOD)
     if (this.satellites.length > 0 && mapLayers.satellites !== false) {
-      layers.push(this.createSatellitesLayer());
+      layers.push(...this.createSatellitesLayers());
       if (this.selectedOrbitPath) {
         layers.push(this.createSelectedOrbitLayer());
       }
@@ -2322,26 +2326,174 @@ export class DeckGLMap {
   }
 
   // Layer creation methods
-  private createSatellitesLayer(): ScatterplotLayer<SatellitePosition> {
-    return new ScatterplotLayer<SatellitePosition>({
-      id: 'satellites-layer',
-      data: this.satellites,
-      getPosition: (d: SatellitePosition) => [
-        ((d.lng + 180) % 360 + 360) % 360 - 180,
-        Math.max(-85, Math.min(85, d.lat)),
-      ],
-      getRadius: 25000,
-      radiusMinPixels: 3,
-      radiusMaxPixels: 5,
-      getFillColor: [0, 255, 204, 220], // #00ffcc neon cyan
-      stroked: true,
-      getLineColor: [0, 200, 160, 255],
-      lineWidthMinPixels: 1,
-      pickable: true,
-      updateTriggers: {
-        getPosition: [this.satellites],
-      },
-    });
+  private static getGreatCircleDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const R = 6371;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  private createSatellitesLayers(): Layer[] {
+    const result: Layer[] = [];
+    const zoom = this.maplibreMap?.getZoom() ?? this.state.zoom ?? 1.5;
+
+    // 1. Determine reference center if overheadOnly is active
+    let effectiveSatellites = this.satellites;
+    if (this.satelliteOverheadOnly) {
+      const center = this.maplibreMap?.getCenter();
+      const fallbackPreset = VIEW_PRESETS[this.state.view];
+      const fallbackCenter = this.pendingCenter
+        ? { lat: this.pendingCenter.lat, lng: this.pendingCenter.lon }
+        : { lat: fallbackPreset?.latitude ?? 20, lng: fallbackPreset?.longitude ?? 0 };
+
+      const refCenter =
+        this.satelliteUserLocation ??
+        (center ? { lat: center.lat, lng: center.lng } : fallbackCenter);
+
+      effectiveSatellites = this.satellites.filter((s) => {
+        return DeckGLMap.getGreatCircleDistanceKm(refCenter.lat, refCenter.lng, s.lat, s.lng) <= 500;
+      });
+
+      // 500km detection range ring indicator
+      result.push(
+        new ScatterplotLayer({
+          id: 'satellite-overhead-range-ring',
+          data: [{ position: [refCenter.lng, refCenter.lat] as [number, number] }],
+          getPosition: (d: { position: [number, number] }) => d.position,
+          getRadius: 500_000, // 500km in meters
+          getFillColor: [0, 212, 255, 20],
+          stroked: true,
+          getLineColor: [0, 255, 204, 180],
+          lineWidthMinPixels: 1.5,
+          radiusUnits: 'meters',
+          pickable: false,
+        }),
+      );
+    }
+
+    // 2. Separate Starlink vs Non-Starlink satellites
+    const isStarlink = (s: SatellitePosition) =>
+      s.type === 'starlink' || s.name.toUpperCase().includes('STARLINK');
+
+    let starlinks = effectiveSatellites.filter(isStarlink);
+    const nonStarlinks = effectiveSatellites.filter((s) => !isStarlink(s));
+
+    // 3. Zoom-based LOD for Starlinks (when not in overheadOnly mode)
+    if (!this.satelliteOverheadOnly) {
+      if (zoom < 3.5) {
+        // Global view: Sample at most 500 starlinks to prevent map clutter
+        const MAX_GLOBAL_STARLINKS = 500;
+        if (starlinks.length > MAX_GLOBAL_STARLINKS) {
+          const step = Math.ceil(starlinks.length / MAX_GLOBAL_STARLINKS);
+          starlinks = starlinks.filter((_, idx) => idx % step === 0);
+        }
+      } else if (this.maplibreMap) {
+        // Zoomed-in view: Viewport culling with 5-degree boundary margin
+        const bounds = this.maplibreMap.getBounds();
+        const west = bounds.getWest() - 5;
+        const east = bounds.getEast() + 5;
+        const south = Math.max(-85, bounds.getSouth() - 5);
+        const north = Math.min(85, bounds.getNorth() + 5);
+
+        starlinks = starlinks.filter((s) => {
+          const normLng = ((s.lng + 180) % 360 + 360) % 360 - 180;
+          return (
+            s.lat >= south &&
+            s.lat <= north &&
+            ((west <= east && normLng >= west && normLng <= east) ||
+              (west > east && (normLng >= west || normLng <= east)))
+          );
+        });
+      }
+    }
+
+    // 4. Density / Heatmap mode
+    if (this.satelliteDensityMode && starlinks.length > 0) {
+      result.push(
+        new HeatmapLayer<SatellitePosition>({
+          id: 'satellites-starlink-heatmap-layer',
+          data: starlinks,
+          getPosition: (d: SatellitePosition) => [
+            ((d.lng + 180) % 360 + 360) % 360 - 180,
+            Math.max(-85, Math.min(85, d.lat)),
+          ],
+          getWeight: 1,
+          radiusPixels: 35,
+          intensity: 1.6,
+          threshold: 0.05,
+          colorRange: [
+            [0, 255, 204, 0],
+            [0, 212, 255, 80],
+            [56, 189, 248, 160],
+            [168, 85, 247, 210],
+            [236, 72, 153, 240],
+            [255, 255, 255, 255],
+          ],
+        }),
+      );
+    } else if (starlinks.length > 0) {
+      // Starlink scatterplot: 1.2px size, 0.2 opacity (~51/255), additive blending
+      result.push(
+        new ScatterplotLayer<SatellitePosition>({
+          id: 'satellites-starlink-layer',
+          data: starlinks,
+          getPosition: (d: SatellitePosition) => [
+            ((d.lng + 180) % 360 + 360) % 360 - 180,
+            Math.max(-85, Math.min(85, d.lat)),
+          ],
+          getRadius: 10000,
+          radiusMinPixels: 1.2,
+          radiusMaxPixels: 2.0,
+          getFillColor: [0, 255, 204, 51], // opacity ~0.2
+          stroked: false,
+          parameters: {
+            blend: true,
+            blendColorOperation: 'add',
+            blendColorSrcFactor: 'src-alpha',
+            blendColorDstFactor: 'one',
+            depthWriteEnabled: false,
+          },
+          pickable: true,
+          updateTriggers: {
+            getPosition: [this.satellites],
+          },
+        }),
+      );
+    }
+
+    // 5. Non-Starlink satellites (ISS, stations, weather, active) with solid prominent markers
+    if (nonStarlinks.length > 0) {
+      result.push(
+        new ScatterplotLayer<SatellitePosition>({
+          id: 'satellites-layer',
+          data: nonStarlinks,
+          getPosition: (d: SatellitePosition) => [
+            ((d.lng + 180) % 360 + 360) % 360 - 180,
+            Math.max(-85, Math.min(85, d.lat)),
+          ],
+          getRadius: 25000,
+          radiusMinPixels: 3.5,
+          radiusMaxPixels: 6.0,
+          getFillColor: [0, 255, 204, 220],
+          stroked: true,
+          getLineColor: [0, 200, 160, 255],
+          lineWidthMinPixels: 1,
+          pickable: true,
+          updateTriggers: {
+            getPosition: [this.satellites],
+          },
+        }),
+      );
+    }
+
+    return result;
   }
 
   private createSelectedOrbitLayer(): PathLayer {
@@ -5147,7 +5299,8 @@ export class DeckGLMap {
           : (obj.title || obj.name || 'Webcam');
         return { html: `<div class="deckgl-tooltip"><strong>${text(label)}</strong></div>` };
       }
-      case 'satellites-layer': {
+      case 'satellites-layer':
+      case 'satellites-starlink-layer': {
         const sat = obj as SatellitePosition;
         return {
           html: `<div class="deckgl-tooltip">
@@ -5195,7 +5348,7 @@ export class DeckGLMap {
     const rawClickLayerId = info.layer?.id || '';
     const layerId = rawClickLayerId.endsWith('-ghost') ? rawClickLayerId.slice(0, -6) : rawClickLayerId;
 
-    if (layerId === 'satellites-layer') {
+    if (layerId === 'satellites-layer' || layerId === 'satellites-starlink-layer') {
       const sat = info.object as SatellitePosition;
       this.onSatelliteClickCb?.({
         id: sat.noradId,
@@ -7335,6 +7488,17 @@ export class DeckGLMap {
 
   public onSatelliteClicked(cb: (sat: any) => void): void {
     this.onSatelliteClickCb = cb;
+  }
+
+  public setSatelliteOptions(options: {
+    densityMode?: boolean;
+    overheadOnly?: boolean;
+    userLocation?: { lat: number; lng: number } | null;
+  }): void {
+    if (options.densityMode !== undefined) this.satelliteDensityMode = options.densityMode;
+    if (options.overheadOnly !== undefined) this.satelliteOverheadOnly = options.overheadOnly;
+    if (options.userLocation !== undefined) this.satelliteUserLocation = options.userLocation;
+    this.render();
   }
 
   public setHappinessScores(data: HappinessData): void {

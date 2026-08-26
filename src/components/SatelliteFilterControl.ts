@@ -17,22 +17,34 @@ export const SATELLITE_CATEGORIES: SatelliteCategory[] = [
 
 export interface SatelliteFilterControlOptions {
   activeGroup?: string;
+  densityMode?: boolean;
+  overheadOnly?: boolean;
   onGroupChange?: (group: string) => void;
   onSearch?: (query: string) => void;
+  onDensityModeChange?: (enabled: boolean) => void;
+  onOverheadOnlyChange?: (enabled: boolean) => void;
 }
 
 export class SatelliteFilterControl {
   private element: HTMLElement;
   private activeGroup: string;
+  private densityMode = false;
+  private overheadOnly = false;
   private count = 0;
   private isLoading = false;
   private onGroupChangeCallback: ((group: string) => void) | null = null;
   private onSearchCallback: ((query: string) => void) | null = null;
+  private onDensityModeCallback: ((enabled: boolean) => void) | null = null;
+  private onOverheadOnlyCallback: ((enabled: boolean) => void) | null = null;
 
   constructor(options?: SatelliteFilterControlOptions) {
     this.activeGroup = options?.activeGroup ?? 'stations';
+    this.densityMode = options?.densityMode ?? false;
+    this.overheadOnly = options?.overheadOnly ?? false;
     this.onGroupChangeCallback = options?.onGroupChange ?? null;
     this.onSearchCallback = options?.onSearch ?? null;
+    this.onDensityModeCallback = options?.onDensityModeChange ?? null;
+    this.onOverheadOnlyCallback = options?.onOverheadOnlyChange ?? null;
 
     this.element = document.createElement('div');
     this.element.className = 'satellite-filter-control wm-glass-control';
@@ -41,9 +53,10 @@ export class SatelliteFilterControl {
     this.element.style.cssText = [
       'display: flex',
       'align-items: center',
+      'flex-wrap: wrap',
       'gap: 6px',
       'padding: 6px 10px',
-      'background: rgba(10, 14, 23, 0.85)',
+      'background: rgba(10, 14, 23, 0.88)',
       'border: 1px solid rgba(0, 212, 255, 0.25)',
       'border-radius: 6px',
       'backdrop-filter: blur(8px)',
@@ -72,6 +85,28 @@ export class SatelliteFilterControl {
     this.activeGroup = group;
     this.render();
     this.onGroupChangeCallback?.(group);
+  }
+
+  public isDensityMode(): boolean {
+    return this.densityMode;
+  }
+
+  public setDensityMode(enabled: boolean): void {
+    if (this.densityMode === enabled) return;
+    this.densityMode = enabled;
+    this.render();
+    this.onDensityModeCallback?.(enabled);
+  }
+
+  public isOverheadOnly(): boolean {
+    return this.overheadOnly;
+  }
+
+  public setOverheadOnly(enabled: boolean): void {
+    if (this.overheadOnly === enabled) return;
+    this.overheadOnly = enabled;
+    this.render();
+    this.onOverheadOnlyCallback?.(enabled);
   }
 
   public setCount(count: number): void {
@@ -126,9 +161,70 @@ export class SatelliteFilterControl {
       `;
     }).join('');
 
+    const densityBg = this.densityMode ? 'rgba(239, 68, 68, 0.25)' : 'rgba(30, 41, 59, 0.6)';
+    const densityBorder = this.densityMode ? 'rgba(239, 68, 68, 0.6)' : 'rgba(71, 85, 105, 0.3)';
+    const densityColor = this.densityMode ? '#f87171' : '#94a3b8';
+    const densityShadow = this.densityMode ? 'box-shadow: 0 0 8px rgba(239, 68, 68, 0.4);' : '';
+
+    const overheadBg = this.overheadOnly ? 'rgba(16, 185, 129, 0.25)' : 'rgba(30, 41, 59, 0.6)';
+    const overheadBorder = this.overheadOnly ? 'rgba(16, 185, 129, 0.6)' : 'rgba(71, 85, 105, 0.3)';
+    const overheadColor = this.overheadOnly ? '#34d399' : '#94a3b8';
+    const overheadShadow = this.overheadOnly ? 'box-shadow: 0 0 8px rgba(16, 185, 129, 0.4);' : '';
+
     const html = `
       <div style="display:flex;align-items:center;gap:4px;">
         ${buttonsHtml}
+      </div>
+      <div style="width:1px;height:14px;background:rgba(255,255,255,0.15);margin:0 4px;"></div>
+      <div style="display:flex;align-items:center;gap:4px;">
+        <button
+          type="button"
+          class="sat-toggle-density-btn ${this.densityMode ? 'active' : ''}"
+          title="스타링크 밀도 보기 (히트맵 모드)"
+          style="
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 7px;
+            background: ${densityBg};
+            border: 1px solid ${densityBorder};
+            border-radius: 4px;
+            color: ${densityColor};
+            font-size: 10px;
+            font-weight: ${this.densityMode ? '600' : '400'};
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+            ${densityShadow}
+          "
+        >
+          <span>🔥</span>
+          <span>밀도 히트맵</span>
+        </button>
+        <button
+          type="button"
+          class="sat-toggle-overhead-btn ${this.overheadOnly ? 'active' : ''}"
+          title="내 상공 500km 이내 위성만 보기"
+          style="
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 7px;
+            background: ${overheadBg};
+            border: 1px solid ${overheadBorder};
+            border-radius: 4px;
+            color: ${overheadColor};
+            font-size: 10px;
+            font-weight: ${this.overheadOnly ? '600' : '400'};
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+            ${overheadShadow}
+          "
+        >
+          <span>🎯</span>
+          <span>내 상공 500km</span>
+        </button>
       </div>
       <div style="width:1px;height:14px;background:rgba(255,255,255,0.15);margin:0 4px;"></div>
       <div style="display:flex;align-items:center;gap:6px;">
@@ -143,7 +239,7 @@ export class SatelliteFilterControl {
             color: #f1f5f9;
             font-size: 10px;
             padding: 3px 6px;
-            width: 80px;
+            width: 75px;
             outline: none;
             font-family: inherit;
           "
@@ -165,6 +261,16 @@ export class SatelliteFilterControl {
           this.setActiveGroup(group);
         }
       });
+    });
+
+    const densityBtn = this.element.querySelector<HTMLButtonElement>('.sat-toggle-density-btn');
+    densityBtn?.addEventListener('click', () => {
+      this.setDensityMode(!this.densityMode);
+    });
+
+    const overheadBtn = this.element.querySelector<HTMLButtonElement>('.sat-toggle-overhead-btn');
+    overheadBtn?.addEventListener('click', () => {
+      this.setOverheadOnly(!this.overheadOnly);
     });
 
     const searchInput = this.element.querySelector<HTMLInputElement>('.sat-filter-search-input');

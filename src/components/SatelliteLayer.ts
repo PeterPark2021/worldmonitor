@@ -12,6 +12,11 @@ import type { SatellitePosition as GlobeSatellitePosition } from '@/services/sat
 export interface SatelliteLayerMapTarget {
   setSatellites?: (positions: GlobeSatellitePosition[]) => void;
   setSelectedOrbitPath?: (points: number[][] | null, noradId?: string, name?: string, country?: string) => void;
+  setSatelliteOptions?: (options: {
+    densityMode?: boolean;
+    overheadOnly?: boolean;
+    userLocation?: { lat: number; lng: number } | null;
+  }) => void;
   flyTo?: (lat: number, lng: number, zoomOrAlt?: number) => void;
 }
 
@@ -30,6 +35,9 @@ export class SatelliteLayer {
   private currentPositions: GlobeSatellitePosition[] = [];
   private selectedNoradId: string | null = null;
   private selectedOrbitTrack: OrbitPoint[] = [];
+  private densityMode = false;
+  private overheadOnly = false;
+  private userLocation: { lat: number; lng: number } | null = null;
 
   private timerId: ReturnType<typeof setInterval> | null = null;
   private updateIntervalMs: number;
@@ -58,8 +66,33 @@ export class SatelliteLayer {
     // Initialize filter control
     this.filterControl = new SatelliteFilterControl({
       activeGroup: this.currentGroup,
+      densityMode: this.densityMode,
+      overheadOnly: this.overheadOnly,
       onGroupChange: (group) => {
         void this.setGroup(group);
+      },
+      onDensityModeChange: (enabled) => {
+        this.densityMode = enabled;
+        this.syncSatelliteOptions();
+      },
+      onOverheadOnlyChange: (enabled) => {
+        this.overheadOnly = enabled;
+        if (enabled && !this.userLocation && typeof navigator !== 'undefined' && navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              this.userLocation = {
+                lat: pos.coords.latitude,
+                lng: pos.coords.longitude,
+              };
+              this.syncSatelliteOptions();
+            },
+            () => {
+              this.syncSatelliteOptions();
+            },
+            { timeout: 5000 },
+          );
+        }
+        this.syncSatelliteOptions();
       },
     });
 
@@ -76,8 +109,17 @@ export class SatelliteLayer {
     return this.filterControl!;
   }
 
+  private syncSatelliteOptions(): void {
+    this.mapTarget?.setSatelliteOptions?.({
+      densityMode: this.densityMode,
+      overheadOnly: this.overheadOnly,
+      userLocation: this.userLocation,
+    });
+  }
+
   public setMapTarget(target: SatelliteLayerMapTarget): void {
     this.mapTarget = target;
+    this.syncSatelliteOptions();
     if (this.currentPositions.length > 0) {
       this.mapTarget.setSatellites?.(this.currentPositions);
     }

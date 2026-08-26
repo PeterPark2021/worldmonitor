@@ -232,6 +232,7 @@ export class MapContainer {
   private cachedGpsJamming: GpsJamHex[] | null = null;
   private cachedSatellites: SatellitePosition[] | null = null;
   private cachedSelectedOrbit: { points: number[][]; noradId?: string; name?: string; country?: string } | null = null;
+  private cachedSatelliteOptions: { densityMode?: boolean; overheadOnly?: boolean; userLocation?: { lat: number; lng: number } | null } | null = null;
   private onSatelliteClickCb: ((sat: any) => void) | null = null;
   private satelliteLayer: SatelliteLayer | null = null;
   private cachedDiseaseOutbreaks: DiseaseOutbreakItem[] | null = null;
@@ -754,6 +755,7 @@ export class MapContainer {
     }
     if (this.cachedSatellites) this.setSatellites(this.cachedSatellites);
     if (this.cachedSelectedOrbit) this.setSelectedOrbitPath(this.cachedSelectedOrbit.points, this.cachedSelectedOrbit.noradId, this.cachedSelectedOrbit.name, this.cachedSelectedOrbit.country);
+    if (this.cachedSatelliteOptions) this.setSatelliteOptions(this.cachedSatelliteOptions);
     if (this.onSatelliteClickCb) this.onSatelliteClicked(this.onSatelliteClickCb);
     if (this.cachedDiseaseOutbreaks) this.setDiseaseOutbreaks(this.cachedDiseaseOutbreaks);
     if (this.cachedCyberThreats) this.setCyberThreats(this.cachedCyberThreats);
@@ -1201,6 +1203,17 @@ export class MapContainer {
     }
     if (this.deckGLMap) {
       this.deckGLMap.onSatelliteClicked(cb);
+    }
+  }
+
+  public setSatelliteOptions(options: {
+    densityMode?: boolean;
+    overheadOnly?: boolean;
+    userLocation?: { lat: number; lng: number } | null;
+  }): void {
+    this.cachedSatelliteOptions = options;
+    if (this.useDeckGL) {
+      this.deckGLMap?.setSatelliteOptions(options);
     }
   }
 

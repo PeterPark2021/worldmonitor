@@ -72,6 +72,29 @@ describe('SatelliteFilterControl', () => {
     control.setLoading(false);
     expect(spinner?.style.display).toBe('none');
   });
+
+  it('handles densityMode and overheadOnly toggle switches', () => {
+    const onDensity = vi.fn();
+    const onOverhead = vi.fn();
+    const control = new SatelliteFilterControl({
+      onDensityModeChange: onDensity,
+      onOverheadOnlyChange: onOverhead,
+    });
+    const el = control.getElement();
+
+    expect(control.isDensityMode()).toBe(false);
+    expect(control.isOverheadOnly()).toBe(false);
+
+    const densityBtn = el.querySelector<HTMLButtonElement>('.sat-toggle-density-btn');
+    densityBtn?.click();
+    expect(control.isDensityMode()).toBe(true);
+    expect(onDensity).toHaveBeenCalledWith(true);
+
+    const overheadBtn = el.querySelector<HTMLButtonElement>('.sat-toggle-overhead-btn');
+    overheadBtn?.click();
+    expect(control.isOverheadOnly()).toBe(true);
+    expect(onOverhead).toHaveBeenCalledWith(true);
+  });
 });
 
 describe('SatelliteTelemetryPanel', () => {
@@ -152,6 +175,7 @@ describe('SatelliteLayer', () => {
     mockMap = {
       setSatellites: vi.fn(),
       setSelectedOrbitPath: vi.fn(),
+      setSatelliteOptions: vi.fn(),
       flyTo: vi.fn(),
     };
 
@@ -223,5 +247,21 @@ describe('SatelliteLayer', () => {
 
     expect(satelliteService.fetchTLE).toHaveBeenCalledWith('starlink');
     expect(layer.getFilterControl().getActiveGroup()).toBe('starlink');
+  });
+
+  it('syncs satellite options (densityMode, overheadOnly) to mapTarget', () => {
+    const filter = layer.getFilterControl();
+    filter.setDensityMode(true);
+
+    expect(mockMap.setSatelliteOptions).toHaveBeenCalledWith(expect.objectContaining({
+      densityMode: true,
+      overheadOnly: false,
+    }));
+
+    filter.setOverheadOnly(true);
+    expect(mockMap.setSatelliteOptions).toHaveBeenCalledWith(expect.objectContaining({
+      densityMode: true,
+      overheadOnly: true,
+    }));
   });
 });
